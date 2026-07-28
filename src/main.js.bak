@@ -1,0 +1,156 @@
+import * as THREE from "three";
+import { createPixelRenderer } from "./engine/renderer.js";
+import { Player } from "./game/player.js";
+import { Interactables, Interactable, makeEmissivePulse } from "./game/interactables.js";
+import { circleCollider } from "./engine/collision.js";
+
+
+const INTERNAL_W = 180;
+const INTERNAL_H = 320;
+
+// Renderer wrapper
+const pixel = createPixelRenderer({ internalW: INTERNAL_W, internalH: INTERNAL_H });
+pixel.mountToBody();
+pixel.resizeToWindow();
+window.addEventListener("resize", pixel.resizeToWindow);
+
+// Scene
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x000000, 6, 18);
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+dir.position.set(3, 6, 4);
+scene.add(dir);
+
+// Floor / platform
+const floorGeo = new THREE.BoxGeometry(6, 0.5, 6);
+const floorMat = new THREE.MeshLambertMaterial({ color: 0x1b1f2a });
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.position.set(0, -0.25, 0);
+scene.add(floor);
+
+// Save point pillar
+const pillarGeo = new THREE.CylinderGeometry(0.25, 0.25, 1.4, 12);
+const pillarMat = new THREE.MeshLambertMaterial({ color: 0x7aa7ff });
+pillarMat.emissive = new THREE.Color(0x000000); // enable emissive pulse
+const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+pillar.position.set(1.5, 0.7, -1.0);
+scene.add(pillar);
+
+// --- Colliders (solids only) ---
+const colliders = [];
+colliders.push(circleCollider({
+  id: "pillar-solid",
+  x: pillar.position.x,
+  z: pillar.position.z,
+  r: 0.35,
+  tag: "solid",
+}));
+
+
+// Interactables
+const interactables = new Interactables();
+
+interactables.add(new Interactable({
+  object: pillar,
+  radius: 1.2,
+  key: "Space", // or "KeyF"
+  onInteract: () => {
+    console.log("SAVE POINT TRIGGERED");
+  },
+  onProximity: makeEmissivePulse(pillar.material, {
+    glow: new THREE.Color(0x7aa7ff),
+    strength: 0.6,
+    speed: 0.005,
+  }),
+}));
+
+// Orthographic camera rig
+const aspect = INTERNAL_W / INTERNAL_H;
+const frustumHeight = 10;
+const frustumWidth = frustumHeight * aspect;
+
+const camera = new THREE.OrthographicCamera(
+  -frustumWidth / 2,
+  frustumWidth / 2,
+  frustumHeight / 2,
+  -frustumHeight / 2,
+  0.1,
+  100
+);
+
+const cameraTarget = new THREE.Vector3(0, 0.3, 0);
+
+let yawTarget = 0;
+let yawCurrent = 0;
+const yawStep = THREE.MathUtils.degToRad(45);
+const tilt = THREE.MathUtils.degToRad(55);
+const orbitRadius = 9.5;
+
+// Input
+const keys = new Set();
+const keysJustPressed = new Set();
+
+window.addEventListener("keydown", (e) => {
+  if (!keys.has(e.code)) keysJustPressed.add(e.code);
+  keys.add(e.code);
+  if (e.code === "KeyQ") yawTarget += yawStep;
+  if (e.code === "KeyE") yawTarget -= yawStep;
+});
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+// Player
+const player = new Player(scene, {
+  speed: 2.0,
+  bounds: { minX: -2.6, maxX: 2.6, minZ: -2.6, maxZ: 2.6 },
+  usePlaceholder: false,
+  spriteSheetUrl: "/assets/player_sheet.png",
+  planeHeight: 1.0,
+  planeWidth: 0.66667,
+  billboardFlipY: false,
+});
+
+// Loop
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  // Ease yaw toward target
+  const ease = 1 - Math.pow(0.001, dt);
+  yawCurrent = THREE.MathUtils.lerp(yawCurrent, yawTarget, ease);
+
+  // Update camera orbit
+  const cy = Math.cos(yawCurrent);
+  const sy = Math.sin(yawCurrent);
+
+  const camX = cameraTarget.x + orbitRadius * cy * Math.cos(tilt);
+  const camZ = cameraTarget.z + orbitRadius * sy * Math.cos(tilt);
+  const camY = cameraTarget.y + orbitRadius * Math.sin(tilt);
+
+  camera.position.set(camX, camY, camZ);
+  camera.lookAt(cameraTarget);
+
+  const yawIndex = ((Math.round(yawTarget / yawStep) % 8) + 8) % 8;
+
+  // update player (no colliders passed now)
+  player.update({ dt, camera, keys, yawIndex, colliders });
+
+  // update interactables
+  interactables.update({
+    dt,
+    time: now,
+    playerPos: player.mesh.position,
+    keysJustPressed,
+    camera,
+  });
+
+  // render
+  pixel.render(scene, camera);
+
+  keysJustPressed.clear();
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);

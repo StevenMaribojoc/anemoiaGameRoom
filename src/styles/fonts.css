@@ -1,0 +1,11 @@
+@font-face {
+  font-family: "Dogica";
+  src: url("/fonts/dogica.woff2") format("woff2");
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "Dogica";
+  src: url("/fonts/dogicabold.woff2") format("woff2");
+  font-weight: 700;
+}
