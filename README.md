@@ -7,7 +7,14 @@ Built as both a playable atmospheric game and a graphics engineering
 portfolio piece: the kind of game that feels like a personal space
 rather than a product.
 
-**[Play the demo →](your-vercel-or-github-pages-link-here)**
+**[Play the demo →](https://vercel.com/steven-632a/anemoia-game-room-esly)**
+
+
+## Controls
+
+**Desktop:** WASD to move, Q/E to rotate camera, Space to interact
+
+**Mobile:** Virtual joystick to move, corner buttons to rotate camera, tap to interact
 
 ---
 
