@@ -238,3 +238,36 @@ export class DialogueRunner {
     return out;
   }
 }
+
+/**
+ * Resolve a dialogue entry from a content file into a runnable graph.
+ *
+ * Supports three formats:
+ *   string  → one-liner graph (no speaker, single line)
+ *   object  → plain graph, used as-is every time
+ *   array   → one graph per interaction; index driven by gameState.vars[`${id}_interactions`]
+ *             (last element repeats on all subsequent interactions)
+ *
+ * Interaction count is incremented each time an array entry is resolved,
+ * so the caller just calls resolveDialogue() and gets the right graph automatically.
+ */
+function toGraph(entry) {
+  if (!entry) return null;
+  if (typeof entry === "string") {
+    return { start: "_", nodes: { _: { speaker: null, text: entry, next: null } } };
+  }
+  return entry; // already a full graph object
+}
+
+export function resolveDialogue(id, entry, gameState) {
+  if (!entry) return null;
+
+  if (Array.isArray(entry)) {
+    const key = `${id}_interactions`;
+    const count = gameState?.getVar(key, 0);
+    gameState?.setVar(key, count + 1);
+    return toGraph(entry[Math.min(count, entry.length - 1)]);
+  }
+
+  return toGraph(entry);
+}

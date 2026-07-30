@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { boxCollider } from "../../engine/collision.js";
 import { SectorManager } from "../../engine/sectorManager.js";
 import { NPC } from "../npc.js";
+import { resolveDialogue } from "../dialogueRunner.js";
 
 /**
  * Parse a loaded GLTF object into the standard room shape
@@ -280,11 +281,8 @@ export function parseRoomGLTF(gltf, common) {
           onInteract: (ctx) => {
             if (dialogueRunner?.active) return;
             if (ctx?.playerPos) npc.faceToward(ctx.playerPos.x, ctx.playerPos.z);
-            const entry = dialogues[id];
-            if (!entry) return;
-            const graph = typeof entry === "string"
-              ? { start: "line", nodes: { line: { speaker: null, text: entry, next: null } } }
-              : entry;
+            const graph = resolveDialogue(id, dialogues[id], gameState);
+            if (!graph) return;
             dialogueRunner?.start(graph);
           },
           onProximity: () => {},
@@ -322,17 +320,11 @@ export function parseRoomGLTF(gltf, common) {
         onInteract: (ctx) => {
           if (dialogueRunner?.active) return;
 
-          // If there's an NPC with the same id, turn them to face the player
           const npc = npcMap.get(id);
-          if (npc && ctx?.playerPos) {
-            npc.faceToward(ctx.playerPos.x, ctx.playerPos.z);
-          }
+          if (npc && ctx?.playerPos) npc.faceToward(ctx.playerPos.x, ctx.playerPos.z);
 
-          const entry = dialogues[id];
-          if (!entry) return;
-          const graph = typeof entry === "string"
-            ? { start: "line", nodes: { line: { speaker: null, text: entry, next: null } } }
-            : entry;
+          const graph = resolveDialogue(id, dialogues[id], gameState);
+          if (!graph) return;
           dialogueRunner?.start(graph);
         },
         onProximity: () => {},

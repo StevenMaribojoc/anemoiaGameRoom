@@ -7,6 +7,8 @@ Built as both a playable atmospheric game and a graphics engineering
 portfolio piece: the kind of game that feels like a personal space
 rather than a product.
 
+![Sample Screenshot of the game](images/sampleScreenshot.png)
+
 **[Play the demo →](https://vercel.com/steven-632a/anemoia-game-room-esly)**
 
 
